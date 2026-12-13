@@ -1,4 +1,5 @@
 require("dotenv").config();
+
 const express = require("express");
 const cors = require("cors");
 const multer = require("multer");
@@ -9,9 +10,6 @@ const authRoutes = require("./routes/authRoutes");
 const stationRoutes = require("./routes/stationRoutes");
 const eventRoutes = require("./routes/eventRoutes");
 const mediaRoutes = require("./routes/mediaRoutes");
-
-// Connect to MongoDB
-connectDB();
 
 const app = express();
 
@@ -28,13 +26,27 @@ app.get("/", (req, res) => {
   });
 });
 
+// Ensure MongoDB is connected before handling API requests
+app.use(async (req, res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (error) {
+    console.error("Database connection failed:", error);
+    res.status(500).json({
+      success: false,
+      message: "Database connection failed",
+    });
+  }
+});
+
 // Mount API routes
 app.use("/api/auth", authRoutes);
 app.use("/api/stations", stationRoutes);
 app.use("/api/events", eventRoutes);
 app.use("/api/media", mediaRoutes);
 
-// 404 handler for unknown routes
+// 404 handler
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -42,7 +54,7 @@ app.use((req, res) => {
   });
 });
 
-// Global error handler (handles Multer & general errors cleanly)
+// Global error handler
 app.use((err, req, res, next) => {
   if (err instanceof multer.MulterError) {
     return res.status(400).json({
@@ -52,13 +64,12 @@ app.use((err, req, res, next) => {
   }
 
   console.error(err);
+
   res.status(err.statusCode || 500).json({
     success: false,
     message: err.message || "Internal Server Error",
   });
 });
 
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
-  console.log(`Server listening on port ${PORT}`);
-});
+// Export Express app for Vercel
+module.exports = app;
