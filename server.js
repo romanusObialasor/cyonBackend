@@ -25,6 +25,17 @@ app.use("/api", async (req, res, next) => {
   }
 });
 
+const allowedOrigins = ["http://localhost:5000", process.env.CLIENT_URL].filter(
+  Boolean,
+);
+
+app.use(
+  cors({
+    origin: allowedOrigins,
+    credentials: true,
+  }),
+);
+
 app.get("/", (req, res) => {
   res.status(200).json({
     success: true,

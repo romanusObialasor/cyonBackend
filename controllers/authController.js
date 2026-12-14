@@ -314,9 +314,30 @@ const getMe = async (req, res) => {
   }
 };
 
+// @desc    Get all users (Superadmin only)
+// @route   GET /api/auth/users
+// @access  Private/Superadmin
+const getAllUsers = async (req, res, next) => {
+  try {
+    const users = await User.find()
+      .select("-password")
+      .populate("assignedStation", "name location")
+      .sort({ createdAt: -1 });
+
+    res.status(200).json({
+      success: true,
+      count: users.length,
+      users,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   registerSuperadmin,
   loginUser,
   createStationAdmin,
   getMe,
+  getAllUsers,
 };

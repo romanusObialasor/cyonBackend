@@ -5,6 +5,7 @@ const {
   loginUser,
   createStationAdmin,
   getMe,
+  getAllUsers,
 } = require("../controllers/authController");
 const { protect, authorize } = require("../middleware/authMiddleware");
 
@@ -17,5 +18,6 @@ router.post(
   createStationAdmin,
 );
 router.get("/me", protect, getMe);
+router.get("/users", protect, authorize("SUPERADMIN"), getAllUsers);
 
 module.exports = router;
