@@ -1,5 +1,5 @@
 /**
- * Sends onboarding / station assignment credentials to a Station Admin via Resend HTTPS API
+ * Sends onboarding / station assignment credentials to a Station Admin via Brevo HTTPS API
  */
 const sendStationAdminEmail = async ({
   to,
@@ -11,13 +11,16 @@ const sendStationAdminEmail = async ({
   stationLocation,
   isNewAccount = true,
 }) => {
-  if (!process.env.RESEND_API_KEY) {
-    throw new Error("RESEND_API_KEY is not configured.");
+  if (!process.env.BREVO_API_KEY) {
+    throw new Error("BREVO_API_KEY is not configured.");
+  }
+
+  if (!process.env.SENDER_EMAIL) {
+    throw new Error("SENDER_EMAIL is not configured.");
   }
 
   const appName = process.env.APP_NAME || "CYON Media Repository";
   const loginUrl = `${process.env.FRONTEND_URL || process.env.CLIENT_URL || "http://localhost:5173"}/login`;
-  const fromEmail = process.env.RESEND_FROM_EMAIL || "onboarding@resend.dev";
 
   const subject = isNewAccount
     ? `${appName} – Your Station Admin Account & Login Details`
@@ -45,7 +48,7 @@ const sendStationAdminEmail = async ({
       </tr>
     `;
 
-  const html = `
+  const htmlContent = `
     <div style="font-family: Arial, sans-serif; max-width: 580px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 10px; overflow: hidden;">
       <div style="background-color: #1e3a8a; color: #ffffff; padding: 20px 24px;">
         <h2 style="margin: 0; font-size: 20px;">${appName}</h2>
@@ -93,17 +96,20 @@ const sendStationAdminEmail = async ({
     </div>
   `;
 
-  const response = await fetch("https://api.resend.com/emails", {
+  const response = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+      "api-key": process.env.BREVO_API_KEY,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      from: `${appName} <${fromEmail}>`,
-      to: [to],
+      sender: {
+        name: appName,
+        email: process.env.SENDER_EMAIL,
+      },
+      to: [{ email: to, name }],
       subject,
-      html,
+      htmlContent,
     }),
     signal: AbortSignal.timeout(10000),
   });
@@ -111,7 +117,7 @@ const sendStationAdminEmail = async ({
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(data.message || `Resend API error (${response.status})`);
+    throw new Error(data.message || `Brevo API error (${response.status})`);
   }
 
   return data;
