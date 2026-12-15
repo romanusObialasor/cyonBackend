@@ -1,17 +1,5 @@
-const nodemailer = require("nodemailer");
-
-const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST || "smtp.gmail.com",
-  port: Number(process.env.SMTP_PORT) || 465,
-  secure: (Number(process.env.SMTP_PORT) || 465) === 465,
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS,
-  },
-});
-
 /**
- * Sends onboarding / station assignment credentials to a Station Admin
+ * Sends onboarding / station assignment credentials to a Station Admin via Resend HTTPS API
  */
 const sendStationAdminEmail = async ({
   to,
@@ -23,8 +11,13 @@ const sendStationAdminEmail = async ({
   stationLocation,
   isNewAccount = true,
 }) => {
+  if (!process.env.RESEND_API_KEY) {
+    throw new Error("RESEND_API_KEY is not configured.");
+  }
+
   const appName = process.env.APP_NAME || "CYON Media Repository";
-  const loginUrl = `${process.env.FRONTEND_URL || "http://localhost:5173"}/login`;
+  const loginUrl = `${process.env.FRONTEND_URL || process.env.CLIENT_URL || "http://localhost:5173"}/login`;
+  const fromEmail = process.env.RESEND_FROM_EMAIL || "onboarding@resend.dev";
 
   const subject = isNewAccount
     ? `${appName} – Your Station Admin Account & Login Details`
@@ -100,12 +93,28 @@ const sendStationAdminEmail = async ({
     </div>
   `;
 
-  await transporter.sendMail({
-    from: `"${appName}" <${process.env.SMTP_USER}>`,
-    to,
-    subject,
-    html,
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: `${appName} <${fromEmail}>`,
+      to: [to],
+      subject,
+      html,
+    }),
+    signal: AbortSignal.timeout(10000),
   });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || `Resend API error (${response.status})`);
+  }
+
+  return data;
 };
 
 module.exports = { sendStationAdminEmail };
