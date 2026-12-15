@@ -25,7 +25,7 @@ app.use("/api", async (req, res, next) => {
   }
 });
 
-const allowedOrigins = ["http://localhost:5000", process.env.CLIENT_URL].filter(
+const allowedOrigins = ["http://localhost:5173", process.env.CLIENT_URL].filter(
   Boolean,
 );
 
